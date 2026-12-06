@@ -286,12 +286,39 @@ input,select,textarea{font-size:16px;max-width:100%}
 
 .phs{padding-left:20px}.phs li{color:var(--muted);margin:4px 0}.phs li.on{color:var(--text)}
 
+.about-btn{flex:0 0 auto;width:32px;height:32px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);font:700 16px/1 var(--sans);cursor:pointer}
+.about-btn:hover{color:var(--text);border-color:var(--accent)}
+.welcome{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(6,10,18,.68);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.welcome[hidden]{display:none !important}
+body.welcome-open{overflow:hidden}
+.welcome-card{width:min(560px,100%);max-height:min(92dvh,760px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.welcome-kicker{margin:0 0 4px;font:700 11px var(--sans);letter-spacing:.8px;text-transform:uppercase;color:var(--accent)}
+.welcome-card h2{margin:0 0 8px;font-size:22px;line-height:1.25}
+.welcome-card p{margin:8px 0;font-size:14.5px;line-height:1.5}
+.welcome-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.welcome-modes div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;color:var(--muted)}
+.welcome-modes b{display:block;color:var(--accent);font-size:12.5px;margin-bottom:2px}
+.welcome-toy{border-left:4px solid var(--warn);background:#2a2410;border-radius:0 8px 8px 0;padding:8px 12px;color:#fde68a}
+.welcome-actions{display:flex;justify-content:flex-end;margin-top:14px}
+.welcome-actions .btn{margin:0}
+@media (pointer:coarse){.about-btn{width:44px;height:44px}}
+@media (max-width:820px){
+  .about-btn{order:2}
+  .welcome{padding:12px 12px max(12px,env(safe-area-inset-bottom));align-items:center}
+  .welcome-card{padding:16px 14px 14px;border-radius:14px}
+  .welcome-card h2{font-size:20px}
+  .welcome-card p,.welcome-modes div{font-size:15.5px}
+  .welcome-actions .btn{width:100%}
+}
+@media (max-width:420px){.welcome-modes{grid-template-columns:1fr}}
+
 </style></head>
 <body>
 <header>
 <h1>From clock arithmetic to post-quantum <span>· an interactive tour</span></h1>
 <nav class="tabs"></nav>
 <span class="badge">EDUCATIONAL TOY · NOT SECURE · toy parameters only</span>
+<button type="button" class="about-btn" id="about-btn" aria-label="About this tour" title="About this tour">?</button>
 </header>
 <main></main>
 <footer id="foot">v1.0 final · 2026-12-06 · Educational toy, not real security: tiny numbers, made to teach. Works offline from this one file.</footer>
@@ -5335,6 +5362,64 @@ function initSummary(root){
   root._setView=setView;root._lesson=lesson;root._state=S;root._Q=Q;root._fam=fam;root._resize=()=>A.resize();
 }
 
+/* ================= welcome overlay ================= */
+function initWelcome(){
+  const about=$('#about-btn');
+  const start=h('button',{type:'button',class:'btn pri'},'Start exploring');
+  const card=h('div',{class:'welcome-card'},
+    h('p',{class:'welcome-kicker'},'An interactive tour'),
+    h('h2',{id:'welcome-title'},'From a clock to post-quantum'),
+    h('p',{},'This is a visual tour of cryptography for people who learn by watching. You drag a slider and a picture changes. The words stay short on purpose.'),
+    h('p',{},'It starts with clock arithmetic: add, multiply, and wrap around. That clock is the stage for the classic public-key ideas. Diffie\u2013Hellman lets two people agree on a secret while everyone listens. RSA builds a padlock by multiplying two primes. Elliptic curves repeat the same hops on a curve.'),
+    h('p',{},'A big quantum computer would open those three doors. The later tabs are the ideas people are moving to instead: lattices, hash-based signatures, and code-based encryption. The last tab ties the story together.'),
+    h('div',{class:'welcome-modes'},
+      h('div',{},h('b',{},'Lesson'),'Short steps, a picture, and a quick check.'),
+      h('div',{},h('b',{},'Playground'),'Drag the numbers and watch the picture change.'),
+      h('div',{},h('b',{},'Lab'),'Run a tiny exchange, cipher, or signature on a word you type.'),
+      h('div',{},h('b',{},'By hand'),'A calculator worksheet, one line at a time.')),
+    h('p',{class:'welcome-toy'},'Educational toy, not real encryption. The numbers are tiny on purpose. Do not use them to protect anything.'));
+  const actions=h('div',{class:'welcome-actions'},start);
+  card.append(actions);
+  const root=h('div',{class:'welcome',role:'dialog','aria-modal':'true','aria-labelledby':'welcome-title',hidden:''},card);
+  document.body.append(root);
+  const parts=()=>['header','main','footer'].map(s=>document.querySelector(s)).filter(Boolean);
+  let prev=null;
+  function open(){
+    if(!root.hasAttribute('hidden'))return;
+    prev=document.activeElement;
+    root.removeAttribute('hidden');
+    document.body.classList.add('welcome-open');
+    parts().forEach(el=>{el.inert=true;});
+    start.focus();
+  }
+  function close(){
+    if(root.hasAttribute('hidden'))return;
+    root.setAttribute('hidden','');
+    document.body.classList.remove('welcome-open');
+    parts().forEach(el=>{el.inert=false;});
+    try{store.set('welcomeSeen',true);}catch(e){}
+    const back=prev&&prev.isConnected&&!root.contains(prev)?prev:about;
+    if(back&&back.focus)back.focus();
+  }
+  function trap(e){
+    if(root.hasAttribute('hidden'))return;
+    if(e.key==='Escape'){e.preventDefault();close();return;}
+    if(e.key!=='Tab')return;
+    const items=[...root.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled);
+    if(!items.length){e.preventDefault();return;}
+    const first=items[0],last=items[items.length-1];
+    const inside=root.contains(document.activeElement);
+    if(e.shiftKey&&(!inside||document.activeElement===first)){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&(!inside||document.activeElement===last)){e.preventDefault();first.focus();}
+  }
+  start.addEventListener('click',close);
+  about.addEventListener('click',open);
+  root.addEventListener('click',e=>{if(e.target===root)close();});
+  document.addEventListener('keydown',trap);
+  if(!store.get('welcomeSeen'))open();
+  return {open,close,root};
+}
+
 /* ================= app shell ================= */
 const TABNAMES=['clock','dh','rsa','ecc','lattice','hash','code','summary'];
 const LEGACY_TABS=['rsa','ecc','lattice','hash','code'];   // order before the Diffie–Hellman tab existed (old saved indexes map through this)
@@ -5373,6 +5458,7 @@ function applyHash(){
   window.addEventListener('resize',()=>resizeAll());
   if(window.visualViewport)visualViewport.addEventListener('resize',()=>resizeAll());
   window.LV={go,setLatMode,LS,LB,EX,LH,LAT,gaussReduce,babai,clock:SECTIONS.clock,summary:SECTIONS.summary,dh:SECTIONS.dh,rsa:SECTIONS.rsa,ecc:SECTIONS.ecc,hash:SECTIONS.hash,code:SECTIONS.code};
+  initWelcome();
 })();
 
 </script>
