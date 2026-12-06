@@ -82,7 +82,7 @@ export function initHash(root){
   function animate(n,ms,done){clearInterval(S.timer);S.anim=0;redrawAll();S.timer=setInterval(()=>{S.anim++;if(S.anim>=n){clearInterval(S.timer);S.timer=null;done&&done();}lesson.refresh();redrawAll();},ms||380);}
 
   /* ---------- drawing helpers ---------- */
-  const COL={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',dim:'#2a3652',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',forge:'#f472b6'};
+  const COL={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',dim:'#2a3652',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',forge:'#fb923c'};
   function bitStrip(ctx,x,y,bits,v,cell,diff){for(let i=0;i<bits;i++){const b=(v>>>(bits-1-i))&1,ch=diff!=null&&(((diff>>>(bits-1-i))&1)!==b);
     ctx.fillStyle=b?'#6ea8fe':'#17213a';ctx.fillRect(x+i*cell,y,cell-2,cell-2);if(ch){ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;ctx.strokeRect(x+i*cell-1,y-1,cell,cell);}}}
   function ladder(p,ctx,cx,top,bot,ch,o){ // ch = chain values (index 0 = secret), o: {sig, climb (index reached by checker), forge, hideBelow}

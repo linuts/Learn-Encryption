@@ -15,24 +15,116 @@ export function h(tag,attrs,...kids){
   return e;
 }
 export function div(cls,html){return h('div',{class:cls||'',html:html||''});}
+
+/* One colour each for the people and the public numbers, on the dark background. */
+export const ROLE={
+  alice:{id:'alice',name:'Alice',color:'#5aa9ff'},
+  bob:{id:'bob',name:'Bob',color:'#ff7ac6'},
+  eve:{id:'eve',name:'Eve',color:'#fb923c'},
+  public:{id:'public',name:'Public',color:'#4ade80'}
+};
+export function roleOf(label){
+  const t=String(label||'').replace(/<[^>]+>/g,' ').toLowerCase();
+  if(/alice/.test(t))return 'alice';
+  if(/\bbob\b/.test(t))return 'bob';
+  if(/eve|mallory|attacker/.test(t))return 'eve';
+  if(/public|\bbase g\b|clock size|shared secret|\bmodulus\b/.test(t))return 'public';
+  return '';
+}
+function roleList(box){
+  const roles=[];
+  box.querySelectorAll('.ctl[data-role]').forEach(el=>{if(el.dataset.role&&!roles.includes(el.dataset.role))roles.push(el.dataset.role);});
+  return roles;
+}
+function rebuildRoleLegends(scope){
+  const panels=scope.classList&&scope.classList.contains('panel')?[scope]:scope.querySelectorAll('.panel');
+  panels.forEach(panel=>panel.querySelectorAll(':scope > div').forEach(box=>{
+    const roles=roleList(box);
+    const leg0=box.querySelector('.role-legend');
+    const have=leg0?[...leg0.querySelectorAll('[data-role]')].map(el=>el.dataset.role):[];
+    if(roles.join()===have.join())return;
+    if(leg0)leg0.remove();
+    if(!roles.length)return;
+    const leg=h('div',{class:'role-legend'});
+    roles.forEach(id=>{if(!ROLE[id])return;leg.append(h('span',{'data-role':id},h('i',{}),ROLE[id].name));});
+    const head=box.querySelector('h2');
+    if(head)head.insertAdjacentElement('afterend',leg);
+    else box.insertBefore(leg,box.firstChild);
+  }));
+}
+export function mountRoleLegends(root){
+  const scope=root||document;
+  if(mountRoleLegends._busy)return;
+  mountRoleLegends._busy=true;
+  try{rebuildRoleLegends(scope);}finally{mountRoleLegends._busy=false;}
+  if(!mountRoleLegends._obs&&scope===document){
+    let t=0;
+    mountRoleLegends._obs=new MutationObserver(()=>{
+      if(mountRoleLegends._busy)return;
+      clearTimeout(t);t=setTimeout(()=>mountRoleLegends(document),40);
+    });
+    mountRoleLegends._obs.observe(document.body,{childList:true,subtree:true});
+  }
+}
+const MAIN_ACT=/run the exchange|eve attack|encrypt|decrypt|\bsign\b|attacker|lock and unlock|search for a matching|start the hunt/i;
 export function mkSlider(parent,o){
   mkSlider.n=mkSlider.n||0;
-  const inp=h('input',{type:'range',min:o.min,max:o.max,step:o.step||1});
+  const step=o.step||1;
+  const inp=h('input',{type:'range',min:o.min,max:o.max,step});
   inp.value=o.value;
-  const out=h('span',{class:'val'});
   const fmt=o.fmt||(v=>v);
   const sid='sl'+(++mkSlider.n);inp.id=sid;
+  const role=o.role||roleOf(o.label);
   const lab=h('label',{html:o.label,for:sid});
-  inp.setAttribute('aria-label',(lab.textContent||'slider').replace(/\s+/g,' ').trim());
-  const row=h('div',{class:'ctl'},lab,inp,out);
-  const refresh=()=>{out.textContent=fmt(+inp.value);inp.setAttribute('aria-valuetext',String(out.textContent));};
-  inp.addEventListener('input',()=>{refresh();o.oninput&&o.oninput(+inp.value);});
+  const out=h('b',{class:'val'});
+  lab.append(document.createTextNode(' '),out);
+  const plain=(lab.textContent||'slider').replace(/\s+/g,' ').trim();
+  inp.setAttribute('aria-label',plain);
+  const dec=h('button',{type:'button',class:'step',tabindex:'0','aria-label':'Decrease '+plain},'\u2212');
+  const inc=h('button',{type:'button',class:'step',tabindex:'0','aria-label':'Increase '+plain},'+');
+  const lo=h('span',{class:'tick'});const hi=h('span',{class:'tick'});
+  const track=h('div',{class:'ctl-track'},inp,h('div',{class:'ctl-ticks'},lo,hi));
+  const slide=h('div',{class:'ctl-slide'},dec,track,inc);
+  const row=h('div',{class:'ctl'+(role?' role-'+role:'')},lab,slide);
+  if(role){row.dataset.role=role;inp.dataset.role=role;}
+  const num=()=>{const v=+inp.value;return Number.isInteger(+step)?Math.round(v):Math.round(v*1e6)/1e6;};
+  const refresh=()=>{
+    const v=num(),t=fmt(v);
+    out.textContent='= '+t;
+    inp.setAttribute('aria-valuetext',String(t));
+    lo.textContent=String(fmt(+inp.min));
+    hi.textContent=String(fmt(+inp.max));
+    dec.disabled=v<=+inp.min+1e-9;
+    inc.disabled=v>=+inp.max-1e-9;
+  };
+  const bump=dir=>{
+    const s=+inp.step||1,min=+inp.min,max=+inp.max;
+    let v=num()+dir*s;
+    const k=Math.round((v-min)/s);
+    v=min+k*s;
+    v=Math.max(min,Math.min(max,v));
+    if(Math.abs(v-num())<1e-9)return;
+    inp.value=String(v);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  dec.addEventListener('click',()=>bump(-1));
+  inc.addEventListener('click',()=>bump(1));
+  inp.addEventListener('input',()=>{refresh();o.oninput&&o.oninput(num());});
   refresh();parent.append(row);
-  return {inp,row,get:()=>+inp.value,set(v){inp.value=v;refresh();},setRange(min,max){inp.min=min;inp.max=max;refresh();},refresh};
+  return {inp,row,get:()=>num(),set(v){inp.value=v;refresh();},setRange(min,max){inp.min=min;inp.max=max;if(+inp.value<min)inp.value=min;if(+inp.value>max)inp.value=max;refresh();},refresh};
 }
-export function mkBtn(parent,label,fn,cls){const b=h('button',{class:'btn '+(cls||''),onclick:fn},label);parent&&parent.append(b);return b;}
+export function mkBtn(parent,label,fn,cls){
+  const b=h('button',{class:'btn '+(cls||''),onclick:fn},label);
+  if(parent){
+    parent.append(b);
+    if(!parent.closest('.nav,.welcome,.hw-btns,.lesson-ctl,.qopts')&&(MAIN_ACT.test(String(label))||[...parent.children].some(el=>el.classList&&el.classList.contains('btn')&&MAIN_ACT.test(el.textContent))))parent.classList.add('actbar');
+  }
+  return b;
+}
 export function mkSeg(parent,opts,cur,fn){
   const wrap=h('div',{class:'seg'});const btns=[];
+  const mode=opts.some(([v])=>v==='lesson')&&opts.some(([v])=>v==='play'||v==='lab');
+  if(mode)wrap.classList.add('modes');
   opts.forEach(([val,label])=>{const b=h('button',{type:'button',onclick:()=>{set(val);fn(val);}},label);btns.push([val,b]);wrap.append(b);});
   function set(v){btns.forEach(([val,b])=>{b.classList.toggle('on',val===v);b.setAttribute('aria-pressed',String(val===v));});}
   set(cur);parent&&parent.append(wrap);return {el:wrap,set};
@@ -75,9 +167,66 @@ export function fontFace(size,font){
   const face=font||'system-ui,sans-serif';
   return face.includes('px')?face.replace(/[\d.]+px/,size+'px'):`${size}px ${face}`;
 }
+const POW=/([A-Za-z0-9)\]]+)\^(\([^)]+\)|\{[^}]+\}|[A-Za-z0-9]+)/;
+function splitPow(s){
+  const out=[];let rest=String(s);
+  while(rest){
+    const m=POW.exec(rest);
+    if(!m){out.push({t:rest,sup:false});break;}
+    if(m.index)out.push({t:rest.slice(0,m.index),sup:false});
+    out.push({t:m[1],sup:false});
+    let exp=m[2];if(exp[0]==='{'||exp[0]==='(')exp=exp.slice(1,-1);
+    splitPow(exp).forEach(p=>out.push({t:p.t,sup:true}));
+    rest=rest.slice(m.index+m[0].length);
+  }
+  return out;
+}
+/* Turn caret powers in text the reader sees into real superscripts. Leaves tags, code and pre alone. */
+export function powHTML(html){
+  if(html==null||String(html).indexOf('^')<0)return html==null?'':String(html);
+  return String(html).split(/(<code[\s\S]*?<\/code>|<pre[\s\S]*?<\/pre>|<[^>]+>)/gi).map(part=>{
+    if(!part||part[0]==='<')return part;
+    return part.replace(POW,(_,base,exp)=>{
+      let e=exp;if(e[0]==='{'||e[0]==='(')e=e.slice(1,-1);
+      return base+'<sup>'+powHTML(e)+'</sup>';
+    });
+  }).join('');
+}
+function colorRoles(html){
+  return String(html).split(/(<[^>]+>)/g).map(part=>{
+    if(!part||part[0]==='<')return part;
+    return part.replace(/\b(Alice|Bob|Eve|Mallory)\b/g,(name)=>{
+      const id=name==='Mallory'?'eve':name.toLowerCase();
+      return `<span class="role role-${id}">${name}</span>`;
+    });
+  }).join('');
+}
+(function hookHTML(){
+  const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+  if(!desc||!desc.set||desc.set._pow)return;
+  const set=desc.set;
+  function wrapped(v){
+    if(typeof v==='string'&&(v.indexOf('^')>=0||/\b(Alice|Bob|Eve|Mallory)\b/.test(v))&&!(this.closest&&this.closest('input,textarea,code,pre')))v=colorRoles(powHTML(v));
+    return set.call(this,v);
+  }
+  wrapped._pow=true;
+  Object.defineProperty(Element.prototype,'innerHTML',{set:wrapped,get:desc.get,configurable:true,enumerable:desc.enumerable});
+})();
 export function text(ctx,s,x,y,color,size,align,font){
   size=typeSize(ctx,size||13);
-  ctx.fillStyle=color||'#e7ecf6';ctx.font=fontFace(size,font);ctx.textAlign=align||'left';ctx.textBaseline='middle';ctx.fillText(s,x,y);
+  ctx.fillStyle=color||'#e7ecf6';ctx.textBaseline='middle';
+  if(s==null||String(s).indexOf('^')<0){ctx.font=fontFace(size,font);ctx.textAlign=align||'left';ctx.fillText(s==null?'':String(s),x,y);return;}
+  const parts=splitPow(String(s));
+  const supSize=Math.max(8,size*0.62);
+  const widths=parts.map(p=>{ctx.font=fontFace(p.sup?supSize:size,font);return ctx.measureText(p.t).width;});
+  const total=widths.reduce((a,b)=>a+b,0);
+  let cx=x;if(align==='center')cx=x-total/2;else if(align==='right')cx=x-total;
+  ctx.textAlign='left';
+  parts.forEach((p,i)=>{
+    ctx.font=fontFace(p.sup?supSize:size,font);
+    ctx.fillText(p.t,cx,p.sup?y-size*0.38:y);
+    cx+=widths[i];
+  });
 }
 export function textWrap(ctx,s,x,y,color,size,align,font,maxW,lh){
   size=typeSize(ctx,size||13);ctx.fillStyle=color||'#e7ecf6';ctx.font=fontFace(size,font);ctx.textAlign=align||'left';ctx.textBaseline='middle';
@@ -211,9 +360,15 @@ export function mkTable(heads){
 }
 export function mkTextInput(parent,def,onchange){
   const inp=h('input',{type:'text',maxlength:16,value:def,class:'txt',spellcheck:'false'});
-  const cnt=h('span',{class:'dim'});
-  const upd=()=>{cnt.textContent=` ${inp.value.length}/16`;};
+  const cnt=h('span',{class:'txtcount dim'});
+  const upd=()=>{
+    const n=inp.value.length,max=+inp.maxLength||16;
+    const show=document.activeElement===inp||n>=Math.max(1,max-4);
+    cnt.classList.toggle('on',show);
+    cnt.textContent=n+'/'+max;
+  };
   inp.addEventListener('input',()=>{const c=labClean(inp.value);if(c!==inp.value)inp.value=c;upd();onchange&&onchange(c);});
+  inp.addEventListener('focus',upd);inp.addEventListener('blur',upd);
   upd();parent.append(h('div',{class:'txtrow'},inp,cnt));
   return {inp,get:()=>labClean(inp.value)};
 }
@@ -363,6 +518,7 @@ export class Lesson{
     this.ctl.innerHTML='';
     if(s.ctl)s.ctl(this.ctl);
     this.refresh();
+    const panel=this.ctl.closest('.panel');if(panel)mountRoleLegends(panel);
     this.back.disabled=i===0;this.next.disabled=i===this.steps.length-1;
     this.next.textContent=i===this.steps.length-2?'Last step \u2192':'Next \u2192';
     [...this.dots.children].forEach((d,k)=>{d.className=k===i?'on':(this.seen.has(k)?'seen':'');});
@@ -421,8 +577,16 @@ export function labSlowUI(parent,L){ // returns the "next" button; call after th
   const b=mkBtn(parent,'Next step \u25B8',()=>{const l=L();if(l.next)l.next();},'pri');b.style.display='none';return b;
 }
 /* a clock face for "mod n": x steps around a clock with n marks */
+/* Fade earlier hops, keep the last one strong. n is the hop count. */
+export function hopStyle(i,n,landing){
+  const last=i===n;
+  const t=n<=1?1:(i-1)/Math.max(1,n-1);
+  const alpha=last?1:(0.16+0.5*t);
+  return {color:last?(landing||ROLE.public.color):`rgba(90,169,255,${alpha.toFixed(3)})`,width:last?3.4:(1.15+1.3*t),label:String(i),showLabel:n>0&&n<=16};
+}
 export function drawClockMod(p,ctx,x,n,title){
-  const cx=p.w/2,cy=p.hh/2+10,R=Math.min(p.w,p.hh)*0.34;
+  const phone=p.w<560;
+  const cx=p.w/2,cy=p.hh/2+(phone?4:10),R=Math.min(p.w,p.hh)*(phone?0.42:0.36);
   const ang=v=>v/n*Math.PI*2-Math.PI/2;
   const P=(v,r)=>[cx+Math.cos(ang(v))*r,cy+Math.sin(ang(v))*r];
   if(title)text(ctx,title,20,26,'#e7ecf6',15,'left','600 15px system-ui');

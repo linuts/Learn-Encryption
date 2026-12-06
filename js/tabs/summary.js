@@ -16,7 +16,7 @@ import {
 
 /* ================= TAB 7: Summary, what we learned (wrap-up) ================= */
 export function initSummary(root){
-  const C={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:'#f472b6',vio:'#a78bfa',dim:'#3a4764'};
+  const C={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:'#fb923c',vio:'#a78bfa',dim:'#3a4764'};
   const S={view:'lesson',sz:'kem',gi:0,score:0,order:[0,1,2,3,4,5],ans:[],done:false};
   const stage=h('div',{class:'stage'});const cvA=h('div',{class:'cv'});stage.append(cvA);
   const panel=h('aside',{class:'panel'});root.append(stage,panel);

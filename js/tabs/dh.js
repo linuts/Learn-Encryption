@@ -24,6 +24,8 @@ import {
   doorCard,
   dot,
   drawClockMod,
+  hopStyle,
+  ROLE,
   h,
   labAnim,
   labSlowUI,
@@ -46,7 +48,7 @@ import {
 /* ================= TAB 1: Diffie-Hellman key exchange (toy) ================= */
 export const DH_PRIMES=sieve(10100).filter(x=>x>=11);
 export function initDH(root){
-  const C={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',dim:'#2a3652',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:'#f472b6',vio:'#a78bfa'};
+  const C={sec:'#f87171',pub:ROLE.public.color,sig:'#fbbf24',ver:ROLE.alice.color,dim:'#2a3652',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:ROLE.eve.color,alice:ROLE.alice.color,bob:ROLE.bob.color,vio:'#a78bfa'};
   const S={view:'lesson',pi:DH_PRIMES.indexOf(23),g:5,a:6,b:15,
     paint:0,cn:12,cx:30,lg:5,lk:3,exA:6,exB:15,ex:0,gp:13,gg:2,mitm:false,
     eve:{k:null,tries:0},labText:'hello',
@@ -76,19 +78,26 @@ export function initDH(root){
 
   /* ---------- drawing ---------- */
   function drawClock(p,ctx,o){ // numbers 0..n-1 around a clock; o:{n,g,upto,orbit,title,sub}
-    const n=o.n,W=p.w,H=p.hh,top=o.sub?54:34,cx=W/2,cy=top+(H-top)/2,R=Math.max(40,Math.min(W*0.5-26,(H-top)/2-20));
+    const n=o.n,W=p.w,H=p.hh,phone=W<560,top=o.sub?48:28,cx=W/2,cy=top+(H-top)/2,R=Math.max(phone?78:48,Math.min(W*(phone?0.46:0.42)-6,(H-top)/2-(phone?6:16)));
     const ang=v=>v/n*Math.PI*2-Math.PI/2,pos=(v,r)=>[cx+Math.cos(ang(v))*(r||R),cy+Math.sin(ang(v))*(r||R)];
     if(o.title)title(ctx,o.title,o.sub);
     ctx.strokeStyle='#2a3652';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,R,0,6.2832);ctx.stroke();
-    const small=n>32,rad=small?Math.max(1.5,Math.min(3,R*6.28/n*0.4)):Math.max(8,Math.min(15,R*6.28/n*0.42));
+    const small=n>30,rad=small?Math.max(2.2,Math.min(4.5,R*6.28/n*0.42)):Math.max(11,Math.min(18,R*6.28/n*0.38));
     const seq=[1];if(o.g){let x=1;for(let k=1;k<=(o.upto||0);k++){x=(x*o.g)%n;seq.push(x);}}
+    const hops=Math.max(0,seq.length-1);
     const orb=o.orbit?new Set(dhOrbit(o.g,n)):null,seen=new Set(seq);
-    if(o.g&&o.upto){for(let k=1;k<seq.length;k++){const a=pos(seq[k-1]),b=pos(seq[k]);if(a[0]===b[0]&&a[1]===b[1])continue;
-      arrow(ctx,a[0],a[1],b[0],b[1],k===seq.length-1?C.pub:'rgba(110,168,254,.55)',k===seq.length-1?3:1.6,small?5:8);}}
+    if(o.g&&o.upto){for(let k=1;k<seq.length;k++){const a=pos(seq[k-1],R),b=pos(seq[k],R);if(a[0]===b[0]&&a[1]===b[1])continue;
+      const st=hopStyle(k,hops,C.pub);
+      arrow(ctx,a[0],a[1],b[0],b[1],st.color,st.width,small?6:9);
+      if(st.showLabel&&hops<=10){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+        text(ctx,st.label,cx+(mx-cx)*0.58,cy+(my-cy)*0.58,k===hops?C.pub:'#d5e4fb',12,'center','700 12px ui-monospace,monospace');}}}
     for(let v=0;v<n;v++){const [x,y]=pos(v);const vis=seen.has(v)&&o.upto,inO=orb&&orb.has(v),last=o.upto&&v===seq[seq.length-1];
-      if(small){dot(ctx,x,y,rad+(vis?1.5:0),last?C.pub:vis?C.ver:inO?C.pub:'#3a4764');}
-      else{dot(ctx,x,y,rad,last?'#16402a':vis?'#16233f':inO?'#143222':C.box,last?C.pub:vis?C.ver:inO?C.pub:'#3a4764');text(ctx,String(v),x,y,last?C.pub:C.txt,Math.min(14,rad*1.1),'center');}}
-    if(small&&n>32){[0,Math.round(n/4),Math.round(n/2),Math.round(3*n/4)].forEach(v=>{const l=pos(v,R+14);text(ctx,String(v),l[0],l[1],C.mut,11,'center');});}
+      const rr=last?rad+4:rad;
+      if(small){dot(ctx,x,y,rr+(vis?1.5:0),last?C.pub:vis?C.alice:inO?C.pub:'#3a4764');}
+      else{dot(ctx,x,y,rr,last?'#0f2a1c':vis?'#16233f':inO?'#143222':C.box,last?C.pub:vis?C.alice:inO?C.pub:'#7d8eaf');
+        text(ctx,String(v),x,y,last?C.pub:C.txt,last?Math.min(16,rr*0.95):Math.min(13,rr*0.85),'center',last?'700 15px system-ui':undefined);}}
+    if(small&&n>30){[0,Math.round(n/4),Math.round(n/2),Math.round(3*n/4)].forEach(v=>{const l=pos(v,R+16);text(ctx,String(v),l[0],l[1],C.mut,12,'center');});}
+    if(o.upto&&seq.length){const land=pos(seq[seq.length-1],R);dot(ctx,land[0],land[1],small?7:rad+5,C.pub,'#08101f');}
     return {cx,cy,R,seq};
   }
   function mixCol(parts){const rgb=[[232,193,58],[229,72,77],[59,130,246]],s=parts[0]+parts[1]+parts[2];if(!s)return '#222';
@@ -96,7 +105,7 @@ export function initDH(root){
   function drawPaint(p,ctx,stage){
     const W=p.w,H=p.hh,narrow=W<480,R=Math.min(34,W*0.075),xs=[W*0.17,W*0.5,W*0.83],ys=[H*0.2,H*0.42,H*0.64,H*0.86];
     title(ctx,'Mixing paint: easy to mix, hard to un-mix');
-    text(ctx,'Alice',xs[0],56,C.txt,15,'center','700 15px system-ui');text(ctx,'public wire (Eve listens)',xs[1],56,C.eve,narrow?11:13,'center');text(ctx,'Bob',xs[2],56,C.txt,15,'center','700 15px system-ui');
+    text(ctx,'Alice',xs[0],56,C.alice,15,'center','700 15px system-ui');text(ctx,'public wire (Eve listens)',xs[1],56,C.eve,narrow?11:13,'center');text(ctx,'Bob',xs[2],56,C.bob,15,'center','700 15px system-ui');
     const blob=(x,y,parts,lab,sub,ring)=>{dot(ctx,x,y,R,mixCol(parts),ring||'#e7ecf6');text(ctx,lab,x,y+R+14,C.txt,12,'center');if(sub)text(ctx,sub,x,y+R+28,C.mut,11,'center');};
     blob(xs[1],ys[0]+10,[1,0,0],'public colour','everyone has it','#e8c13a');
     if(stage>=1){blob(xs[0],ys[1],[0,1,0],'Alice\u2019s secret','never leaves her','#e5484d');blob(xs[2],ys[1],[0,0,1],'Bob\u2019s secret','never leaves him','#3b82f6');}
@@ -107,13 +116,13 @@ export function initDH(root){
     if(stage>=4){blob(xs[1],ys[3],[2,1,1],'Eve mixes what she saw','a different colour',C.eve);text(ctx,'\u2260',(xs[0]+xs[1])/2,ys[3],C.eve,26,'center','700 26px system-ui');text(ctx,'\u2260',(xs[1]+xs[2])/2,ys[3],C.eve,26,'center','700 26px system-ui');}
   }
   function drawExchange(p,ctx,o){ // o:{p,g,a,b,A,B,s,stage(0..6),sB,eveK}
-    const k=Math.max(1,Math.min(1.7,(p.hh-16)/400,p.w/430));ctx.save();ctx.scale(k,k);const W=p.w/k,H=p.hh/k,narrow=W<480,bw=Math.min(150,W*0.3),bh=narrow?44:50,xa=bw/2+12,xb=W-bw/2-12,xm=W/2,fs=narrow?11.5:13;
+    const k=Math.max(0.62,Math.min(1.35,(p.hh-10)/380,p.w/420));ctx.save();ctx.scale(k,k);const W=p.w/k,H=p.hh/k,narrow=W<480,bw=Math.min(150,W*0.3),bh=narrow?44:50,xa=bw/2+12,xb=W-bw/2-12,xm=W/2,fs=narrow?11.5:13;
     const box=(x,y,w,hh,col,l1,l2,fill)=>{poly(ctx,[[x-w/2,y],[x+w/2,y],[x+w/2,y+hh],[x-w/2,y+hh]],fill||C.box,col,2);text(ctx,l1,x,y+(l2?hh*0.34:hh/2),C.txt,fs,'center','600 '+fs+'px system-ui');if(l2)text(ctx,l2,x,y+hh*0.7,col,fs+1,'center','700 '+(fs+1)+'px ui-monospace,monospace');};
     if(!o.noTitle)title(ctx,'The exchange',`clock size p = ${o.p}, base g = ${o.g}`);
     const y0=64,gap=narrow?58:68;
-    text(ctx,'Alice',xa,y0-8,C.txt,14,'center','700 14px system-ui');text(ctx,'Bob',xb,y0-8,C.txt,14,'center','700 14px system-ui');text(ctx,'Eve (listening)',xm,y0-8,C.eve,13,'center','700 13px system-ui');
-    if(o.stage>=1){box(xa,y0,bw,bh,C.sec,'secret a',String(o.a));box(xb,y0,bw,bh,C.sec,'secret b',String(o.b));}
-    if(o.stage>=2){box(xa,y0+gap,bw,bh,C.sig,`A = ${o.g}^${o.a} mod ${o.p}`,String(o.A));box(xb,y0+gap,bw,bh,C.sig,`B = ${o.g}^${o.b} mod ${o.p}`,String(o.B));arrow(ctx,xa,y0+bh+2,xa,y0+gap-2,'#5d6b8c',2,7);arrow(ctx,xb,y0+bh+2,xb,y0+gap-2,'#5d6b8c',2,7);}
+    text(ctx,'Alice',xa,y0-8,C.alice,14,'center','700 14px system-ui');text(ctx,'Bob',xb,y0-8,C.bob,14,'center','700 14px system-ui');text(ctx,'Eve (listening)',xm,y0-8,C.eve,13,'center','700 13px system-ui');
+    if(o.stage>=1){box(xa,y0,bw,bh,C.alice,'secret a',String(o.a));box(xb,y0,bw,bh,C.bob,'secret b',String(o.b));}
+    if(o.stage>=2){box(xa,y0+gap,bw,bh,C.alice,`A = ${o.g}^${o.a} mod ${o.p}`,String(o.A));box(xb,y0+gap,bw,bh,C.bob,`B = ${o.g}^${o.b} mod ${o.p}`,String(o.B));arrow(ctx,xa,y0+bh+2,xa,y0+gap-2,'#5d6b8c',2,7);arrow(ctx,xb,y0+bh+2,xb,y0+gap-2,'#5d6b8c',2,7);}
     if(o.stage>=3){const ya=y0+gap+bh/2;arrow(ctx,xa+bw/2+3,ya-8,xm-bw*0.32,ya-8,C.sig,2.5,9);arrow(ctx,xb-bw/2-3,ya+8,xm+bw*0.32,ya+8,C.sig,2.5,9);
       poly(ctx,[[xm-bw*0.32,y0+gap-6],[xm+bw*0.32,y0+gap-6],[xm+bw*0.32,y0+gap+bh+92],[xm-bw*0.32,y0+gap+bh+92]],'#1d1426',C.eve,1.8);
       ['Eve sees only:',`p = ${o.p}`,`g = ${o.g}`,`A = ${o.A}`,`B = ${o.B}`].forEach((t,i)=>text(ctx,t,xm,y0+gap+8+i*(narrow?18:20),i?C.txt:C.eve,narrow?11:12.5,'center',i?'12px ui-monospace,monospace':'700 12px system-ui'));
@@ -144,13 +153,13 @@ export function initDH(root){
     const M=dhMitm(23,5,6,15,9);
     title(ctx,mitm?'Mallory sits in the middle':'No attacker: the normal exchange');
     const who=(x,l,c)=>{dot(ctx,x,y,narrow?22:28,C.box,c);text(ctx,l,x,y,c,narrow?12:14,'center','700 13px system-ui');};
-    who(xs[0],'Alice',C.ver);who(xs[2],'Bob',C.ver);if(mitm)who(xs[1],'Mallory',C.eve);
+    who(xs[0],'Alice',C.alice);who(xs[2],'Bob',C.bob);if(mitm)who(xs[1],'Mallory',C.eve);
     if(!mitm){arrow(ctx,xs[0]+34,y-8,xs[2]-34,y-8,C.sig,2.5,9);arrow(ctx,xs[2]-34,y+10,xs[0]+34,y+10,C.sig,2.5,9);text(ctx,`A = ${M.A}  \u2192`,xs[1],y-24,C.sig,fs,'center');text(ctx,`\u2190  B = ${M.B}`,xs[1],y+30,C.sig,fs,'center');
       text(ctx,`Both get s = ${dhPow(M.B,6,23)}`,xs[1],H*0.58,C.pub,15,'center','700 15px system-ui');text(ctx,'Nobody checked who is on the other end.',xs[1],H*0.58+24,C.mut,fs,'center');}
     else{arrow(ctx,xs[0]+34,y-8,xs[1]-34,y-8,C.sig,2,8);arrow(ctx,xs[1]-34,y+10,xs[0]+34,y+10,C.eve,2,8);arrow(ctx,xs[1]+34,y-8,xs[2]-34,y-8,C.eve,2,8);arrow(ctx,xs[2]-34,y+10,xs[1]+34,y+10,C.sig,2,8);
       text(ctx,`A = ${M.A}`,(xs[0]+xs[1])/2,y-22,C.sig,fs,'center');text(ctx,`E = ${M.E}`,(xs[0]+xs[1])/2,y+28,C.eve,fs,'center');text(ctx,`E = ${M.E}`,(xs[1]+xs[2])/2,y-22,C.eve,fs,'center');text(ctx,`B = ${M.B}`,(xs[1]+xs[2])/2,y+28,C.sig,fs,'center');
       const row=(x,t,c)=>text(ctx,t,x,H*0.56,c,fs+1,'center','700 '+(fs+1)+'px system-ui');
-      row(xs[0],`Alice's key ${M.aliceKey}`,C.ver);row(xs[1],`Mallory knows both: ${M.eveWithAlice} and ${M.eveWithBob}`,C.eve);row(xs[2],`Bob's key ${M.bobKey}`,C.ver);
+      row(xs[0],`Alice's key ${M.aliceKey}`,C.alice);row(xs[1],`Mallory knows both: ${M.eveWithAlice} and ${M.eveWithBob}`,C.eve);row(xs[2],`Bob's key ${M.bobKey}`,C.bob);
       textWrap(ctx,'Alice and Bob each share a key with Mallory, not with each other. Mallory reads and re-sends everything. The fix: prove who sent A and B, with a signature (see the Hash tab).',W/2,H*0.7,C.mut,fs+0.5,'center','',W*0.86,18);}
   }
   function drawSizes(p,ctx){drawBars(p,ctx,[['X25519 public value','32 bytes',32,C.pub],['RSA-2048 key','256 bytes',256,C.ver],['DH-2048 public value','256 bytes',256,C.sig],['ML-KEM-768 public key','1,184 bytes',1184,C.vio],['ML-KEM-768 ciphertext','1,088 bytes',1088,C.vio],['Classic McEliece key','~261 KB',261120,C.sec]],'Sizes of real public values (approximate)','post-quantum KEMs trade bigger messages for safety against Shor',true);}
@@ -281,7 +290,7 @@ export function initDH(root){
     boxP.append(div('card warn',`<b class="t">Toy, not real security</b>These clocks are tiny (at most 4 digits) so that you can see everything. Eve breaks them by counting. Real sizes use 2048 bits or more.`));playInfo();}
 
   /* ---------- lab ---------- */
-  let labTxt,labTbl,labLet,labMsg,labNext,labNote,eveBox;
+  let labTxt,labTbl,labLet,labMsg,labNext,eveBox;
   const lab={reset(){clearInterval(S.lab.timer);Object.assign(S.lab,{mode:'idle',idx:-1,timer:null,next:null,R:null,att:null});if(labNext)labNext.style.display='none';renderLab();A.redraw();B.redraw();}};
   const hex2=n=>n.toString(16).padStart(2,'0');
   function labRun(){const msg=labTxt.get();if(!msg)return;const x=X(),mask=dhMask(msg,x.sA,x.p),un=dhUnmask(mask,x.sB,x.p);
@@ -300,7 +309,6 @@ export function initDH(root){
     ['Alice','masks each letter: letter code XOR key byte',`ciphertext ${R.mask.map(m=>hex2(m.c)).join(' ')}`],
     ['Bob','unmasks with the same key bytes',`reads \u201C${R.un.map(u=>u.ch).join('').replace(/</g,'&lt;')}\u201D`]];
   function renderLab(){if(!labTbl)return;const L=S.lab,x=X();
-    labNote.innerHTML=`<div class="eq">p = ${x.p}, g = ${x.g}, a = <span class="g">${x.a}</span>, b = <span class="g">${x.b}</span></div>`;
     labTbl.clear();labLet.clear();
     if(L.mode==='idle'||!L.R){labMsg.innerHTML='<span class="dim">Type a message, then press \u201CRun the exchange\u201D.</span>';eveBox.innerHTML='';return;}
     const R=L.R;
@@ -308,14 +316,13 @@ export function initDH(root){
       if(upto>=7){R.mask.forEach((m,i)=>labLet.add([m.ch===' '?'\u2423':m.ch.replace(/</g,'&lt;'),m.code,m.ks,m.c,upto>=8?R.un[i].code:'?',upto>=8?R.un[i].ch.replace(/</g,'&lt;'):'?']));}
       labMsg.innerHTML=L.mode==='run'?(L.idx>=8?(R.ok?`<span class="ok">Done: Bob read \u201C${R.un.map(u=>u.ch).join('').replace(/</g,'&lt;')}\u201D. Eve saw only p, g, A, B and the masked bytes.</span>`:'<span class="no">The keys differ (this should not happen).</span>'):`Step ${L.idx+1} of 9 \u2026`):'<span class="dim">The exchange above is finished. Eve\u2019s result is below.</span>';}
     const a=L.att;eveBox.innerHTML=a?`<div class="card warn"><b class="t">Eve\u2019s brute force</b>${a.k==null?'She found nothing (should not happen).':`She hopped ${a.tries.toLocaleString('en-US')} time${a.tries===1?'':'s'} and landed on A = ${x.A}, so she found a secret exponent ${a.k}${a.k!==x.a?` (not Alice\u2019s ${x.a}, but equivalent: it gives the same key)`:' (the same as Alice\u2019s a)'}. Her shared number: B^${a.k} mod ${x.p} = <b>${a.s}</b>, ${a.ok?'<span class="no">the same as Alice\u2019s and Bob\u2019s</span>':'different'}.${a.haveMsg&&a.read!=null?` She reads: \u201C<b>${a.read.replace(/</g,'&lt;')}</b>\u201D.`:' Run the exchange first to give her a message to read.'} <span class="dim">A real 2048-bit clock needs about 10<sup>616</sup> hops.</span>`}</div>`:'';}
-  function drawLabA(p,ctx){const L=S.lab,R=L.R;if(!R||L.mode==='idle'){title(ctx,'Lab: run an exchange','Pick numbers, type a message, press Run.');drawPlayB(p,ctx);return;}
+  function drawLabA(p,ctx){const L=S.lab,R=L.R;if(!R||L.mode==='idle'){drawPlayB(p,ctx);return;}
     const idx=L.mode==='att'?8:L.idx,stage=idx<0?0:idx<=0?0:idx<=1?1:idx<=2?2:idx<=3?3:idx<=4?4:5;
     drawExchange(p,ctx,{p:R.p,g:R.g,a:R.a,b:R.b,A:R.A,B:R.B,s:R.sA,sB:R.sB,stage:Math.min(6,idx>=7?6:stage)});}
   function drawLabB(p,ctx){const L=S.lab,x=X();if(L.att&&L.att.k!=null&&x.p<=60)drawClock(p,ctx,{n:x.p,g:x.g,upto:L.att.k,title:'Eve hops until she lands on A',sub:`${L.att.tries} hop${L.att.tries===1?'':'s'}`});
     else if(L.att)drawHops(p,ctx);else drawPlayA(p,ctx);}
   function fillLab(){boxB.innerHTML='';fit();
     boxB.append(div('',`<h2>Lab: run an exchange</h2><p>Pick the numbers, run the exchange step by step, mask a message with the shared number, then let Eve try to break it. <span class="dim">Toy masking, not real encryption.</span></p>`),pBox,gBox,aBox,bBox);
-    labNote=div('');boxB.append(labNote);
     labTxt=mkTextInput(boxB,S.labText,v=>{S.labText=v;});
     const r=div('');boxB.append(r);mkBtn(r,'\u25B6 Run the exchange',()=>labRun(),'pri');mkBtn(r,'\uD83D\uDD75 Eve attacks',()=>labEve());
     labNext=labSlowUI(boxB,()=>S.lab);labMsg=div('res');boxB.append(labMsg);labTbl=mkTable(['who','what','numbers']);boxB.append(labTbl.el);

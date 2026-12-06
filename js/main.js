@@ -16,7 +16,7 @@ import {
 } from './tabs/lattice.js';
 import { initRSA } from './tabs/rsa.js';
 import { initSummary } from './tabs/summary.js';
-import { $, h, initPip } from './ui.js';
+import { $, h, initPip, mountRoleLegends } from './ui.js';
 import { initWelcome } from './welcome.js';
 
 export function boot(){  const nav=$('.tabs');
@@ -33,5 +33,6 @@ export function boot(){  const nav=$('.tabs');
   if(window.visualViewport)visualViewport.addEventListener('resize',()=>resizeAll());
   window.LV={go,setLatMode,LS,LB,EX,LH,LAT,gaussReduce,babai,clock:SECTIONS.clock,summary:SECTIONS.summary,dh:SECTIONS.dh,rsa:SECTIONS.rsa,ecc:SECTIONS.ecc,hash:SECTIONS.hash,code:SECTIONS.code};
   initWelcome();
+  mountRoleLegends();
 }
 boot();

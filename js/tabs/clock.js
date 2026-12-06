@@ -22,6 +22,7 @@ import {
   doorCard,
   dot,
   drawClockMod,
+  hopStyle,
   h,
   labAnim,
   labSlowUI,
@@ -37,7 +38,7 @@ import {
 
 /* ================= TAB 0: Clock arithmetic (modular arithmetic), the foundation for everything after it ================= */
 export function initClock(root){
-  const C={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#6ea8fe',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:'#f472b6',vio:'#a78bfa',dim:'#3a4764'};
+  const C={sec:'#f87171',pub:'#4ade80',sig:'#fbbf24',ver:'#5aa9ff',box:'#131b2d',txt:'#e7ecf6',mut:'#9aa7c2',eve:'#fb923c',vio:'#a78bfa',dim:'#3a4764',alice:'#5aa9ff',bob:'#ff7ac6'};
   const S={view:'lesson',
     h12:5,cx:100,cn:12,
     n3:12,a3:9,b3:7,sub3:false,hop3:7,
@@ -66,15 +67,19 @@ export function initClock(root){
 
   /* ---------- drawing ---------- */
   function face(p,ctx,o){ // a clock with n marks. o:{n,title,sub,mark:{v:color},hops:[[from,to,color,width]],twelve,hand}
-    const n=o.n,W=p.w,H=p.hh,top=o.sub?54:o.title?34:10,cx=W/2,cy=top+(H-top)/2,R=Math.max(40,Math.min(W*0.5-28,(H-top)/2-22));
+    const n=o.n,W=p.w,H=p.hh,phone=W<560,top=o.sub?(phone?44:54):o.title?(phone?30:34):8,cx=W/2,cy=top+(H-top)/2,R=Math.max(phone?72:44,Math.min(W*(phone?0.46:0.44)-8,(H-top)/2-(phone?8:18)));
     const ang=v=>v/n*Math.PI*2-Math.PI/2,pos=(v,r)=>[cx+Math.cos(ang(v))*(r||R),cy+Math.sin(ang(v))*(r||R)];
     if(o.title)ttl(ctx,o.title,o.sub);
     ctx.strokeStyle='#2a3652';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,R,0,6.2832);ctx.stroke();
-    const big=n<=30,rad=big?Math.max(9,Math.min(16,R*6.28/n*0.42)):Math.max(2,Math.min(4,R*6.28/n*0.4));
-    (o.hops||[]).forEach(([a,b,col,lw])=>{const x=pos(a),y=pos(b);if(x[0]===y[0]&&x[1]===y[1])return;arrow(ctx,x[0],x[1],y[0],y[1],col||'rgba(110,168,254,.6)',lw||1.8,big?8:5);});
-    for(let v=0;v<n;v++){const [x,y]=pos(v),m=o.mark&&o.mark[v];
-      if(big){dot(ctx,x,y,rad,m?m+'33':C.box,m||C.dim);text(ctx,String(o.twelve&&v===0?12:v),x,y,m||C.txt,Math.min(14,rad*1.15),'center');}
-      else dot(ctx,x,y,m?rad+1.5:rad,m||C.dim);}
+    const big=n<=30,rad=big?Math.max(phone?12:9,Math.min(phone?20:16,R*6.28/n*0.36)):Math.max(2.4,Math.min(5,R*6.28/n*0.42));
+    const hops=o.hops||[];
+    hops.forEach(([a,b],i)=>{const x=pos(a),y=pos(b);if(x[0]===y[0]&&x[1]===y[1])return;const st=hopStyle(i+1,hops.length,C.pub);
+      arrow(ctx,x[0],x[1],y[0],y[1],st.color,st.width,big?9:6);
+      if(st.showLabel&&hops.length<=10){const mx=(x[0]+y[0])/2,my=(x[1]+y[1])/2;
+        text(ctx,st.label,cx+(mx-cx)*0.55,cy+(my-cy)*0.55,i+1===hops.length?C.pub:'#d5e4fb',12,'center','700 12px ui-monospace,monospace');}});
+    for(let v=0;v<n;v++){const [x,y]=pos(v),m=o.mark&&o.mark[v],land=o.hand!=null&&v===o.hand;
+      if(big){dot(ctx,x,y,land?rad+4:rad,m?m+'33':C.box,land?C.pub:(m||'#7d8eaf'));text(ctx,String(o.twelve&&v===0?12:v),x,y,land?C.pub:(m||C.txt),land?Math.min(16,rad):Math.min(13,rad*0.9),'center',land?'700 15px system-ui':undefined);}
+      else dot(ctx,x,y,(m?rad+1.5:rad)+(land?2:0),m||C.dim);}
     if(!big)[0,Math.round(n/4),Math.round(n/2),Math.round(3*n/4)].forEach(v=>{const l=pos(v,R+14);text(ctx,String(v),l[0],l[1],C.mut,11,'center');});
     if(o.hand!=null){const hp=pos(o.hand,R-rad-6);arrow(ctx,cx,cy,hp[0],hp[1],C.pub,4,12);dot(ctx,cx,cy,5,'#fff');}
     return {cx,cy,R,pos,top};
@@ -293,7 +298,8 @@ export function initClock(root){
     labAnim(S.lab,7,i=>{S.lab.idx=i;renderLab();A.redraw();},560,()=>renderLab(),labNext);}
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   function renderLab(){if(!labTbl)return;const L=S.lab;labTbl.clear();labLet.clear();labEu.clear();labEu.el.style.display='none';
-    labNote.innerHTML=`<div class="eq">clock size n = ${S.labN}, multiplier a = <span class="g">${S.la}</span>, shift b = <span class="g">${S.lb}</span>${gcd(S.la,S.labN)===1?`, inverse of a = <b>${modinv(S.la,S.labN)}</b>`:` <span class="no">(gcd = ${gcd(S.la,S.labN)}: no inverse, it cannot be unlocked)</span>`}</div>`;
+    const inv=modinv(S.la,S.labN);
+    labNote.innerHTML=inv!=null?`<div class="eq">inverse of a = <b>${inv}</b> <span class="dim">(not on the sliders: a \u00D7 ${inv} lands on 1)</span></div>`:`<div class="eq"><span class="no">gcd(a, n) = ${gcd(S.la,S.labN)}: no inverse, this key cannot be unlocked</span></div>`;
     if(L.mode==='idle'||!L.R){labMsg.innerHTML='<span class="dim">Type a message, then press \u201CLock and unlock\u201D.</span>';return;}
     const R=L.R,i=L.idx,ok=R.inv!=null;
     const lines=[['public','Agree on the clock and the key',`n = ${R.n}, y = (${R.a} \u00D7 x + ${R.b}) mod ${R.n}`],
